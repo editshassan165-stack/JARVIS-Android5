@@ -10,7 +10,6 @@ import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
-import android.speech.SpeechRecognizer
 import android.Manifest
 import android.content.pm.PackageManager
 import android.speech.tts.TextToSpeech
