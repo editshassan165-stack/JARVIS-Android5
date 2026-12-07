@@ -106,7 +106,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         input = EditText(this).apply {
             hint = "Message JARVIS…"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE)
-            textSize = 15f; singleLine = true; setPadding(15, 12, 15, 12); background = rounded(panel)
+            textSize = 15f; setSingleLine(true); setPadding(15, 12, 15, 12); background = rounded(panel)
         }
         root.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
 
@@ -382,7 +382,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             paint.style = Paint.Style.FILL
             for (i in 0..11) {
                 val a = Math.toRadians((angle + i * 30.0))
-                val rr = radius * (1.28 + (i % 3) * 0.08)
+                val rr = radius * (1.28f + (i % 3) * 0.08f)
                 val x = cx + kotlin.math.cos(a).toFloat() * rr
                 val y = cy + kotlin.math.sin(a).toFloat() * rr * 0.62f
                 paint.color = if (i % 3 == 0) Color.WHITE else Color.rgb(55, 210, 255)
