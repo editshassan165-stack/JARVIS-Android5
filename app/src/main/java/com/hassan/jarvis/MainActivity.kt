@@ -259,6 +259,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, RecognitionListene
         if (apiKey.isBlank()) {
             conversation.text = "YOU: $message\n\nJARVIS: Please add your Gemini API key in Settings first."
             status.text = "● API KEY REQUIRED"
+            if (continuousListening) restartListening()
             return
         }
         busy = true
@@ -271,6 +272,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, RecognitionListene
                 conversation.text = "YOU: $message\n\nJARVIS: $answer"
                 status.text = if (answer.startsWith("Connection error")) "● CONNECTION ISSUE" else "● RESPONSE RECEIVED"
                 if (speakReplies && !answer.startsWith("Connection error")) speak(answer)
+                else if (continuousListening) restartListening()
             }
         }
     }
