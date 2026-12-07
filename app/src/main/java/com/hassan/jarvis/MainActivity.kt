@@ -286,14 +286,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, RecognitionListene
             m.contains("open maps") || m.contains("open google maps") -> { openApp("com.google.android.apps.maps"); localReply("Opening Maps."); return true }
             m.contains("open settings") || m == "phone settings" -> { launchSettings(Settings.ACTION_SETTINGS); localReply("Opening device settings."); return true }
             m.contains("wifi settings") || m.contains("wi-fi settings") -> { launchSettings(Settings.ACTION_WIFI_SETTINGS); localReply("Opening Wi-Fi settings."); return true }
-            m == "stop" || m.contains("shut up") || m.contains("stop speaking") -> { tts?.stop(); localReply("Speech stopped."); return true }
+            m == "stop" || m.contains("shut up") || m.contains("stop speaking") -> { tts?.stop(); conversation.text = "JARVIS: Voice output stopped."; status.text = "●  VOICE OUTPUT STOPPED"; if (continuousListening) restartListening(); return true }
         }
         return false
     }
 
     private fun localReply(text: String) {
         conversation.text = "JARVIS: $text"; status.text = "● PHONE COMMAND"
-        if (speakReplies) speak(text)
+        if (speakReplies) speak(text) else if (continuousListening) restartListening()
     }
 
     private fun callGemini(prompt: String): String {
