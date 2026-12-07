@@ -64,66 +64,89 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
     private fun showDashboard() {
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(3, 8, 22))
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 22, 20, 18)
+            setPadding(20, 22, 20, 22)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(3, 9, 25), Color.rgb(8, 25, 48), Color.rgb(2, 7, 18)))
+                intArrayOf(Color.rgb(3, 8, 25), Color.rgb(8, 24, 48), Color.rgb(2, 7, 18)))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        heading.addView(label("J.A.R.V.I.S", 27f, cyan, true))
-        heading.addView(label("PERSONAL AI • MOBILE INTERFACE", 10f, Color.LTGRAY))
+        heading.addView(label("J.A.R.V.I.S", 30f, cyan, true))
+        heading.addView(label("PERSONAL AI • VOICE INTELLIGENCE", 10f, Color.LTGRAY, true))
         val settings = Button(this).apply {
-            text = "⚙"; textSize = 19f; setTextColor(cyan); background = rounded(panel, 40f)
+            text = "⚙"; textSize = 21f; setTextColor(cyan); background = rounded(Color.rgb(13, 34, 58), 18f)
             setOnClickListener { showSettings() }
         }
-        header.addView(heading); header.addView(settings, LinearLayout.LayoutParams(54, 48))
+        header.addView(heading); header.addView(settings, LinearLayout.LayoutParams(54, 50))
         root.addView(header)
 
-        status = label("● SYSTEM ONLINE  |  READY", 11f, Color.rgb(105, 240, 180), true).apply {
-            gravity = Gravity.CENTER; setPadding(10, 13, 10, 13); background = rounded(panel)
+        status = label("● SYSTEM ONLINE     •     READY", 11f, Color.rgb(105, 240, 180), true).apply {
+            gravity = Gravity.CENTER; setPadding(12, 14, 12, 14); background = rounded(Color.rgb(10, 30, 49), 24f)
         }
-        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 })
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
 
+        val orbPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = rounded(Color.argb(100, 9, 31, 57), 28f)
+            setPadding(8, 4, 8, 2)
+        }
         orb = JarvisOrb(this)
-        root.addView(orb, LinearLayout.LayoutParams(-1, 205).apply { topMargin = 4 })
+        orbPanel.addView(orb, LinearLayout.LayoutParams(-1, 245))
+        orbPanel.addView(label("JARVIS CORE  /  NEURAL INTERFACE", 11f, cyan, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, 0, 0, 12)
+        })
+        root.addView(orbPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
 
-        val core = label("JARVIS CORE", 12f, cyan, true).apply { gravity = Gravity.CENTER }
-        root.addView(core)
-        val sub = label("Your assistant is standing by", 11f, Color.LTGRAY).apply {
-            gravity = Gravity.CENTER; setPadding(0, 4, 0, 12)
-        }
-        root.addView(sub)
+        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        quick.addView(infoTile("VOICE", "READY"), LinearLayout.LayoutParams(0, 66, 1f).apply { marginEnd = 6 })
+        quick.addView(infoTile("AI CORE", if (apiKey.isBlank()) "NOT LINKED" else "CONNECTED"), LinearLayout.LayoutParams(0, 66, 1f).apply { marginStart = 3; marginEnd = 3 })
+        quick.addView(infoTile("TOOLS", "4 APPS"), LinearLayout.LayoutParams(0, 66, 1f).apply { marginStart = 6 })
+        root.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
 
-        val consoleTitle = label("  LIVE CONVERSATION", 11f, cyan, true).apply { setPadding(0, 8, 0, 8) }
-        root.addView(consoleTitle)
-        conversation = label("JARVIS: Hello. I am ready. Add your Gemini API key in Settings to activate AI conversations.", 14f).apply {
-            setPadding(14, 14, 14, 14); background = rounded(panel)
+        root.addView(label("LIVE CONVERSATION", 11f, cyan, true).apply { setPadding(2, 18, 0, 9) })
+        conversation = label("JARVIS  •  SYSTEM MESSAGE\nHello. I am ready. Connect your Gemini API in Settings to start AI conversations.", 14f).apply {
+            setPadding(16, 16, 16, 16); background = rounded(Color.rgb(10, 25, 45), 20f)
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(conversation) }
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(conversation, LinearLayout.LayoutParams(-1, 150))
 
         input = EditText(this).apply {
-            hint = "Message JARVIS…"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE)
-            textSize = 15f; setSingleLine(true); setPadding(15, 12, 15, 12); background = rounded(panel)
+            hint = "Ask JARVIS anything…"; setHintTextColor(Color.rgb(130, 155, 180)); setTextColor(Color.WHITE)
+            textSize = 15f; setSingleLine(true); setPadding(16, 14, 16, 14); background = rounded(Color.rgb(12, 29, 50), 18f)
         }
         root.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
 
         val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(actionButton("SEND", cyan) { sendMessage() }, LinearLayout.LayoutParams(0, 52, 1f).apply { marginEnd = 6 })
-        row1.addView(actionButton("🎙 VOICE", Color.rgb(26, 75, 110)) { startVoiceInput() }, LinearLayout.LayoutParams(0, 52, 1f).apply { marginStart = 6 })
-        root.addView(row1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+        row1.addView(actionButton("➤  SEND", cyan) { sendMessage() }, LinearLayout.LayoutParams(0, 54, 1f).apply { marginEnd = 6 })
+        row1.addView(actionButton("🎙  TALK", Color.rgb(17, 82, 119)) { startVoiceInput() }, LinearLayout.LayoutParams(0, 54, 1f).apply { marginStart = 6 })
+        root.addView(row1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
 
         val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(actionButton("STOP SPEAKING", Color.rgb(75, 36, 54)) {
+        row2.addView(actionButton("PHONE CONTROL", Color.rgb(15, 47, 73)) { showPhoneTools() }, LinearLayout.LayoutParams(0, 48, 1f).apply { marginEnd = 5 })
+        row2.addView(actionButton("STOP VOICE", Color.rgb(68, 34, 52)) {
             tts?.stop(); status.text = "● SPEECH STOPPED"
-        }, LinearLayout.LayoutParams(0, 48, 1f).apply { marginEnd = 5 })
-        row2.addView(actionButton("PHONE TOOLS", Color.rgb(20, 55, 78)) {
-            showPhoneTools()
         }, LinearLayout.LayoutParams(0, 48, 1f).apply { marginStart = 5 })
-        root.addView(row2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 7 })
-        setContentView(root)
+        root.addView(row2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+        root.addView(label("SECURE • PERSONAL • JARVIS", 9f, Color.rgb(105, 145, 175), true).apply {
+            gravity = Gravity.CENTER; setPadding(0, 18, 0, 4)
+        })
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(shell)
+    }
+
+    private fun infoTile(title: String, value: String): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = rounded(Color.rgb(10, 29, 49), 16f); setPadding(5, 8, 5, 8)
+        }
+        box.addView(label(title, 9f, Color.rgb(125, 170, 195), true))
+        box.addView(label(value, 10f, cyan, true).apply { setPadding(0, 5, 0, 0) })
+        return box
     }
 
     private fun actionButton(textValue: String, color: Int, click: () -> Unit) =
@@ -134,32 +157,60 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
     private fun showSettings() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 8, 20, 4) }
-        val key = EditText(this).apply {
-            hint = "Paste Gemini API key"; setSingleLine(true); inputType = 129
-            setText(apiKey); textSize = 14f
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 10, 22, 8)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(9, 22, 40), Color.rgb(15, 37, 60)))
         }
-        val model = EditText(this).apply { hint = "Gemini model name"; setSingleLine(true); setText(modelName) }
-        val speak = CheckBox(this).apply { text = "Speak AI replies aloud"; setTextColor(Color.WHITE); isChecked = speakReplies }
-        box.addView(label("Gemini API key", 12f, cyan, true)); box.addView(key)
-        box.addView(label("Model", 12f, cyan, true)); box.addView(model)
+        val key = EditText(this).apply {
+            hint = "Paste your Gemini API key here"; setSingleLine(true); inputType = 129
+            setText(apiKey); textSize = 14f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val model = EditText(this).apply {
+            hint = "Gemini model"; setSingleLine(true); setText(modelName)
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val speak = CheckBox(this).apply {
+            text = "Speak AI replies aloud"; setTextColor(Color.WHITE); isChecked = speakReplies
+        }
+        box.addView(label("AI PROVIDER", 11f, cyan, true))
+        box.addView(label("Google Gemini API", 15f, Color.WHITE, true).apply { setPadding(0, 6, 0, 12) })
+        box.addView(label("API KEY", 10f, cyan, true))
+        box.addView(key)
+        val getKey = TextView(this).apply {
+            text = "＋  GET FREE GEMINI API KEY"
+            textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(82, 220, 255))
+            setPadding(0, 14, 0, 16)
+            setOnClickListener {
+                try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://aistudio.google.com/app/apikey"))) }
+                catch (_: Exception) { Toast.makeText(this@MainActivity, "Could not open browser", Toast.LENGTH_SHORT).show() }
+            }
+        }
+        box.addView(getKey)
+        box.addView(label("MODEL NAME", 10f, cyan, true))
+        box.addView(model)
         box.addView(speak)
-        AlertDialog.Builder(this).setTitle("JARVIS • SETTINGS").setView(box)
-            .setPositiveButton("SAVE") { _, _ ->
+        box.addView(label("Your API key is encrypted and saved on this phone. Free-tier availability and limits are controlled by Google.", 10f, Color.LTGRAY).apply {
+            setPadding(0, 8, 0, 0)
+        })
+        AlertDialog.Builder(this).setTitle("J.A.R.V.I.S  •  CONTROL CENTER").setView(box)
+            .setPositiveButton("SAVE SETTINGS") { _, _ ->
                 apiKey = key.text.toString().trim()
                 modelName = model.text.toString().trim().ifBlank { "gemini-3-flash-preview" }
                 speakReplies = speak.isChecked
                 saveSecret(apiKey)
-                status.text = if (apiKey.isNotBlank()) "● API KEY SAVED • READY TO CONNECT" else "● API KEY NOT SET"
-                Toast.makeText(this, "Settings saved on this device", Toast.LENGTH_SHORT).show()
+                status.text = if (apiKey.isNotBlank()) "● GEMINI KEY SAVED • READY" else "● API KEY NOT SET"
+                Toast.makeText(this, "JARVIS settings saved", Toast.LENGTH_SHORT).show()
             }
-            .setNeutralButton("TEST API") { _, _ ->
+            .setNeutralButton("TEST CONNECTION") { _, _ ->
                 apiKey = key.text.toString().trim()
                 modelName = model.text.toString().trim().ifBlank { "gemini-3-flash-preview" }
+                speakReplies = speak.isChecked
                 saveSecret(apiKey)
                 testApi()
             }
-            .setNegativeButton("CANCEL", null).show()
+            .setNegativeButton("CLOSE", null).show()
     }
 
     private fun showPhoneTools() {
