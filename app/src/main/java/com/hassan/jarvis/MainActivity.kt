@@ -8,6 +8,11 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.speech.SpeechRecognizer
+import android.Manifest
+import android.content.pm.PackageManager
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
@@ -31,7 +36,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : Activity(), TextToSpeech.OnInitListener, RecognitionListener {
     private lateinit var status: TextView
     private lateinit var conversation: TextView
     private lateinit var input: EditText
@@ -42,6 +47,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val bg = Color.rgb(3, 8, 22)
     private val panel = Color.rgb(12, 24, 45)
     private val requestVoice = 501
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var continuousListening = false
+    private var restartingRecognition = false
     private var busy = false
     private var speakReplies = true
     private var apiKey = ""
@@ -50,6 +58,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
+        tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onError(utteranceId: String?) { if (continuousListening) restartListening() }
+            override fun onDone(utteranceId: String?) { if (continuousListening) runOnUiThread { restartListening() } }
+        })
         apiKey = readSecret()
         showDashboard()
     }
@@ -66,73 +79,69 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun showDashboard() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(3, 8, 22))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(1, 5, 17), Color.rgb(3, 17, 39), Color.rgb(0, 4, 15)))
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 22, 20, 22)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(3, 8, 25), Color.rgb(8, 24, 48), Color.rgb(2, 7, 18)))
+            setPadding(22, 24, 22, 26)
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        heading.addView(label("J.A.R.V.I.S", 30f, cyan, true))
-        heading.addView(label("PERSONAL AI • VOICE INTELLIGENCE", 10f, Color.LTGRAY, true))
+        heading.addView(label("STARK  /  INTERFACE", 9f, Color.rgb(90, 190, 225), true))
+        heading.addView(label("J.A.R.V.I.S", 32f, Color.WHITE, true))
+        heading.addView(label("PERSONAL INTELLIGENCE SYSTEM", 9f, Color.rgb(105, 166, 195), true))
         val settings = Button(this).apply {
-            text = "⚙"; textSize = 21f; setTextColor(cyan); background = rounded(Color.rgb(13, 34, 58), 18f)
+            text = "⚙"; textSize = 23f; setTextColor(cyan); background = rounded(Color.rgb(8, 35, 59), 24f)
             setOnClickListener { showSettings() }
         }
-        header.addView(heading); header.addView(settings, LinearLayout.LayoutParams(54, 50))
+        header.addView(heading); header.addView(settings, LinearLayout.LayoutParams(54, 52))
         root.addView(header)
-
-        status = label("● SYSTEM ONLINE     •     READY", 11f, Color.rgb(105, 240, 180), true).apply {
-            gravity = Gravity.CENTER; setPadding(12, 14, 12, 14); background = rounded(Color.rgb(10, 30, 49), 24f)
+        status = label("●  SYSTEM STANDBY  /  AWAITING INPUT", 10f, Color.rgb(108, 237, 199), true).apply {
+            gravity = Gravity.CENTER; setPadding(12, 13, 12, 13)
+            background = rounded(Color.rgb(5, 28, 48), 24f)
         }
-        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
-
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 22 })
         val orbPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = rounded(Color.argb(100, 9, 31, 57), 28f)
-            setPadding(8, 4, 8, 2)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.argb(170, 7, 33, 62), Color.argb(90, 2, 13, 31), Color.argb(160, 6, 29, 53))).apply {
+                cornerRadius = 34f; setStroke(1, Color.argb(90, 55, 196, 255))
+            }
+            setPadding(8, 12, 8, 14)
         }
         orb = JarvisOrb(this)
-        orbPanel.addView(orb, LinearLayout.LayoutParams(-1, 245))
-        orbPanel.addView(label("JARVIS CORE  /  NEURAL INTERFACE", 11f, cyan, true).apply {
-            gravity = Gravity.CENTER; setPadding(0, 0, 0, 12)
-        })
-        root.addView(orbPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
-
+        orbPanel.addView(orb, LinearLayout.LayoutParams(-1, 270))
+        orbPanel.addView(label("NEURAL CORE  •  ONLINE", 10f, cyan, true).apply { gravity = Gravity.CENTER })
+        root.addView(orbPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
         val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        quick.addView(infoTile("VOICE", "READY"), LinearLayout.LayoutParams(0, 66, 1f).apply { marginEnd = 6 })
-        quick.addView(infoTile("AI CORE", if (apiKey.isBlank()) "NOT LINKED" else "CONNECTED"), LinearLayout.LayoutParams(0, 66, 1f).apply { marginStart = 3; marginEnd = 3 })
-        quick.addView(infoTile("TOOLS", "4 APPS"), LinearLayout.LayoutParams(0, 66, 1f).apply { marginStart = 6 })
-        root.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
-
-        root.addView(label("LIVE CONVERSATION", 11f, cyan, true).apply { setPadding(2, 18, 0, 9) })
-        conversation = label("JARVIS  •  SYSTEM MESSAGE\nHello. I am ready. Connect your Gemini API in Settings to start AI conversations.", 14f).apply {
-            setPadding(16, 16, 16, 16); background = rounded(Color.rgb(10, 25, 45), 20f)
+        quick.addView(infoTile("VOICE LINK", "READY"), LinearLayout.LayoutParams(0, 68, 1f).apply { marginEnd = 5 })
+        quick.addView(infoTile("GEMINI CORE", if (apiKey.isBlank()) "UNLINKED" else "LINKED"), LinearLayout.LayoutParams(0, 68, 1f).apply { marginStart = 3; marginEnd = 3 })
+        quick.addView(infoTile("DEVICE", "ANDROID"), LinearLayout.LayoutParams(0, 68, 1f).apply { marginStart = 5 })
+        root.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
+        root.addView(label("COMMUNICATION CHANNEL", 10f, Color.rgb(92, 193, 230), true).apply { setPadding(3, 22, 0, 9) })
+        conversation = label("JARVIS  /  GREETING\nGood day. Your interface is ready. Connect Gemini in Control Settings to enable AI conversations.", 13f).apply {
+            setPadding(17, 17, 17, 17); background = rounded(Color.rgb(5, 20, 39), 20f)
         }
-        root.addView(conversation, LinearLayout.LayoutParams(-1, 150))
-
+        root.addView(conversation, LinearLayout.LayoutParams(-1, 145))
         input = EditText(this).apply {
-            hint = "Ask JARVIS anything…"; setHintTextColor(Color.rgb(130, 155, 180)); setTextColor(Color.WHITE)
-            textSize = 15f; setSingleLine(true); setPadding(16, 14, 16, 14); background = rounded(Color.rgb(12, 29, 50), 18f)
+            hint = "Transmit a command to JARVIS"; setHintTextColor(Color.rgb(105, 142, 170)); setTextColor(Color.WHITE)
+            textSize = 14f; setSingleLine(true); setPadding(16, 15, 16, 15); background = rounded(Color.rgb(6, 25, 46), 17f)
         }
-        root.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
-
+        root.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 13 })
         val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(actionButton("➤  SEND", cyan) { sendMessage() }, LinearLayout.LayoutParams(0, 54, 1f).apply { marginEnd = 6 })
-        row1.addView(actionButton("🎙  TALK", Color.rgb(17, 82, 119)) { startVoiceInput() }, LinearLayout.LayoutParams(0, 54, 1f).apply { marginStart = 6 })
-        root.addView(row1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
-
+        row1.addView(actionButton("SEND COMMAND", cyan) { sendMessage() }, LinearLayout.LayoutParams(0, 54, 1f).apply { marginEnd = 6 })
+        row1.addView(actionButton("START LISTENING", Color.rgb(12, 87, 126)) { toggleContinuousListening() }, LinearLayout.LayoutParams(0, 54, 1f).apply { marginStart = 6 })
+        root.addView(row1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(actionButton("PHONE CONTROL", Color.rgb(15, 47, 73)) { showPhoneTools() }, LinearLayout.LayoutParams(0, 48, 1f).apply { marginEnd = 5 })
-        row2.addView(actionButton("STOP VOICE", Color.rgb(68, 34, 52)) {
-            tts?.stop(); status.text = "● SPEECH STOPPED"
-        }, LinearLayout.LayoutParams(0, 48, 1f).apply { marginStart = 5 })
-        root.addView(row2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
-        root.addView(label("SECURE • PERSONAL • JARVIS", 9f, Color.rgb(105, 145, 175), true).apply {
-            gravity = Gravity.CENTER; setPadding(0, 18, 0, 4)
+        row2.addView(actionButton("DEVICE COMMANDS", Color.rgb(8, 45, 73)) { showPhoneTools() }, LinearLayout.LayoutParams(0, 49, 1f).apply { marginEnd = 5 })
+        row2.addView(actionButton("STOP / PAUSE", Color.rgb(66, 28, 45)) {
+            tts?.stop(); continuousListening = false; speechRecognizer?.cancel()
+            status.text = "●  VOICE LINK PAUSED"
+        }, LinearLayout.LayoutParams(0, 49, 1f).apply { marginStart = 5 })
+        root.addView(row2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 9 })
+        root.addView(label("VOICE SESSION RUNS WHILE THIS APP IS OPEN", 9f, Color.rgb(83, 135, 164), true).apply {
+            gravity = Gravity.CENTER; setPadding(0, 19, 0, 2)
         })
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
         shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -329,23 +338,88 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun startVoiceInput() {
+    private fun toggleContinuousListening() {
+        if (continuousListening) {
+            continuousListening = false
+            speechRecognizer?.cancel()
+            status.text = "●  VOICE LINK PAUSED"
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "●  SPEECH SERVICE UNAVAILABLE"
+            Toast.makeText(this, "Install or enable a speech recognition service", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestVoice)
+            return
+        }
+        continuousListening = true
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(this) }
+        startRecognitionCycle()
+    }
+
+    private fun startRecognitionCycle() {
+        if (!continuousListening || isFinishing) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to JARVIS")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
-        try { startActivityForResult(intent, requestVoice) }
-        catch (_: Exception) { status.text = "● SPEECH RECOGNITION UNAVAILABLE" }
+        try {
+            restartingRecognition = false
+            speechRecognizer?.startListening(intent)
+            status.text = "●  JARVIS IS LISTENING"
+            orb.listening = true
+        } catch (_: Exception) { restartListening() }
+    }
+
+    private fun restartListening() {
+        if (!continuousListening || restartingRecognition) return
+        restartingRecognition = true
+        window.decorView.postDelayed({
+            restartingRecognition = false
+            if (continuousListening) startRecognitionCycle()
+        }, 650)
+    }
+
+    private fun startVoiceInput() = toggleContinuousListening()
+
+    override fun onReadyForSpeech(params: Bundle?) { status.text = "●  JARVIS IS LISTENING" }
+    override fun onBeginningOfSpeech() { status.text = "●  HEARING YOUR VOICE" }
+    override fun onRmsChanged(rmsdB: Float) {}
+    override fun onBufferReceived(buffer: ByteArray?) {}
+    override fun onEndOfSpeech() { status.text = "●  PROCESSING VOICE COMMAND" }
+    override fun onError(error: Int) {
+        if (continuousListening) restartListening()
+        else status.text = "●  VOICE LINK PAUSED"
+    }
+    override fun onResults(results: Bundle?) {
+        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        if (!spoken.isNullOrBlank() && continuousListening) {
+            runOnUiThread {
+                input.setText(spoken)
+                sendMessage()
+            }
+        } else if (continuousListening) restartListening()
+    }
+    override fun onPartialResults(partialResults: Bundle?) {}
+    override fun onEvent(eventType: Int, params: Bundle?) {}
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == requestVoice && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            toggleContinuousListening()
+        } else if (requestCode == requestVoice) {
+            status.text = "●  MICROPHONE PERMISSION DENIED"
+        }
     }
 
     @Deprecated("Kept for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == requestVoice && resultCode == RESULT_OK) {
-            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) { input.setText(spoken); sendMessage() }
-        }
     }
 
     private fun speak(text: String) {
@@ -395,7 +469,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
-        tts?.stop(); tts?.shutdown(); worker.shutdownNow()
+        continuousListening = false; speechRecognizer?.destroy(); tts?.stop(); tts?.shutdown(); worker.shutdownNow()
         super.onDestroy()
     }
 
